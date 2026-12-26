@@ -200,7 +200,7 @@ function daftar(){
     top.append(el('span','',n.ket),el('span','num','-'+rp(Number(n.nominal)||0)));
     const url=urlMap[n.fileId];
     let buka;
-    if(n.tipe==='application/pdf'){buka=el('a','btn sec','Buka PDF');buka.href=url||'#';buka.target='_blank';buka.rel='noopener'}
+    if(n.tipe==='application/pdf'){buka=el('button','sec','Buka PDF');buka.onclick=()=>bukaPdf(n)}
     else{buka=el('button','sec','Lihat foto');buka.onclick=()=>{if(url){$('foto').src=url;$('lihat').classList.remove('hidden')}}}
     const hapusBtn=el('button','sec','Hapus');
     konfirmasi(hapusBtn,async()=>{await hapus('nota',n.id);try{await hapus('files',n.fileId)}catch(e){}await muat()});
@@ -209,6 +209,20 @@ function daftar(){
   });
 }
 
+async function bukaPdf(n){
+  try{
+    const f=await ambil('files',n.fileId);
+    if(!f||!f.data)throw new Error('File nota tidak ditemukan.');
+    if(window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins?.Filesystem&&window.Capacitor.Plugins?.FileOpener){
+      const file=await window.Capacitor.Plugins.Filesystem.writeFile({path:'nota-'+n.fileId+'.pdf',data:await blobKeBase64(f.data),directory:'CACHE'});
+      await window.Capacitor.Plugins.FileOpener.open({filePath:file.uri,contentType:'application/pdf'});
+    }else{
+      const url=urlMap[n.fileId];
+      if(!url)throw new Error('File nota tidak ditemukan.');
+      window.open(url,'_blank','noopener');
+    }
+  }catch(e){$('status').textContent='Gagal membuka PDF: '+e.message}
+}
 async function siapkanUrl(){
   Object.values(urlMap).forEach(URL.revokeObjectURL);urlMap={};
   for(const n of nota){const f=await ambil('files',n.fileId);if(f&&f.data)urlMap[n.fileId]=URL.createObjectURL(f.data)}

@@ -61,6 +61,13 @@ jobs:
           p = Path('android/app/build.gradle')
           s = p.read_text()
           marker = '    buildTypes {\n'
+          declarations = '''def signingPropertiesFile = rootProject.file('../ci/keystore.properties')
+          def signingProperties = new Properties()
+          if (signingPropertiesFile.exists()) {
+              signingPropertiesFile.withInputStream { signingProperties.load(it) }
+          }
+
+          '''
           signing = '''    signingConfigs {
                   if (signingPropertiesFile.exists()) {
                       release {
@@ -72,6 +79,9 @@ jobs:
                   }
               }
           '''
+          if 'def signingPropertiesFile' not in s:
+              s = declarations + s
+
           if s.count(marker) != 1:
               raise SystemExit('Could not locate buildTypes block')
           s = s.replace(marker, signing + marker, 1)
