@@ -72,6 +72,11 @@
 <div><h2>Rekap per bulan</h2><div class="meta j">Kirim tgl 5 bulan lalu s.d. tgl 4 pukul 23.59 WIB, dibayar tgl 25.</div></div>
 <div id="bulan" class="scroll"></div>
 </div>
+
+<div class="tab" id="t-hutang" hidden>
+<div class="kepala"><h2>Hutang &amp; Kartu</h2><button id="btnTambahHutang">+ Tambah Hutang</button></div>
+<div id="listH" class="scroll"></div>
+</div>
 </main>
 <nav>
 <button data-tab="beranda" aria-current="page">Beranda</button>
@@ -79,6 +84,7 @@
 <button data-tab="nota"><span class="ln">Nota</span></button>
 <button class="j" data-tab="potong"><span class="lp">Potongan</span></button>
 <button data-tab="rekap">Rekap</button>
+<button data-tab="hutang">Hutang</button>
 </nav>
 </div>
 
@@ -143,6 +149,31 @@
 <div class="kepala"><h2>Pilih kantong untuk file</h2><button class="sec" data-tutup>Tutup</button></div>
 <p id="sharePilihInfo" class="meta"></p>
 <div id="listPilihKantong" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
+</div></div>
+
+<div class="sheet hidden" id="sHutang"><div>
+<div class="kepala"><h2 id="judulH">Tambah Hutang</h2><button type="button" class="sec" data-tutup>Tutup</button></div>
+<form id="fHutang">
+<label for="hNama">Nama kartu / hutang</label><input id="hNama" maxlength="80" required placeholder="mis. Dana">
+<label for="hTotal">Total nominal (Rp)</label><input id="hTotal" class="rp" inputmode="numeric" required>
+<label for="hTempo">Jatuh tempo</label><input id="hTempo" type="date" required>
+<label for="hKantong">Kantong sumber (opsional)</label><select id="hKantong"></select>
+<p id="pesanH" role="alert" style="color:var(--r);margin:8px 0"></p>
+<button id="kirimH">Simpan</button>
+</form>
+</div></div>
+
+<div class="sheet hidden" id="sBayarHutang"><div>
+<div class="kepala"><h2>Bayar Hutang</h2><button type="button" class="sec" data-tutup>Tutup</button></div>
+<form id="fBayarHutang">
+<label for="bhHutang">Pilih hutang</label><select id="bhHutang" required></select>
+<label for="bhNominal">Nominal bayar (Rp)</label><input id="bhNominal" class="rp" inputmode="numeric" required>
+<label for="bhKantong">Kantong pembayar</label><select id="bhKantong" required></select>
+<p id="bhInfo" class="meta" style="margin:4px 0 0"></p>
+<label for="bhCatatan">Catatan (opsional)</label><input id="bhCatatan" maxlength="200" placeholder="mis. Cicilan 1">
+<p id="pesanBH" role="alert" style="color:var(--r);margin:8px 0"></p>
+<div class="row" style="margin-top:8px"><button type="submit" id="kirimBH" style="flex:1">Bayar</button><button type="button" class="sec" id="batalBH" data-tutup style="flex:1;padding:10px 14px">Batal</button></div>
+</form>
 </div></div>
 
 <div id="lihat" class="hidden"><img id="foto" alt="Foto nota"><button id="tutup">Tutup</button></div>

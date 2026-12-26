@@ -44,3 +44,7 @@ body:not(.langsung) .g{display:none!important}
 .kartu{display:block;width:100%;text-align:left;background:var(--card);color:var(--tx);border:1px solid var(--line);border-left:4px solid var(--g);border-radius:12px;padding:14px;font-weight:500}
 .kartu b{display:block;font:700 22px 'Space Mono',monospace;color:var(--g);overflow-wrap:anywhere}
 .plus{background:none;color:var(--c);border:1px dashed var(--line);border-radius:12px;padding:16px;font-size:15px}
+.chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;flex:none}
+.chip.lunas{background:#39ff8822;color:var(--g);border:1px solid #39ff8855}
+.chip.terlambat{background:#ff6b6b22;color:var(--r);border:1px solid #ff6b6b55}
+.chip.aktif{background:#8aa0a822;color:var(--mut);border:1px solid var(--line)}

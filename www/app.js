@@ -10,16 +10,16 @@ const namaBulan=k=>{const [y,m]=k.split('-');return new Date(y,m-1,1).toLocaleDa
 const tgl25=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()-(d.getDate()<25?1:0),25)};
 const acak=()=>Date.now()+'-'+Math.random().toString(36).slice(2,7);
 
-const DB='saldo-beasiswa',VER=3,STORES=['config','nota','potong','files','kantong','masuk'];
-let db=null,awal=null,nota=[],potong=[],masuk=[],semuaNota=[],semuaPotong=[],semuaMasuk=[],kantongMap={},lama=null;
-let aktif=null,siap=false,sibuk=false,sibukP=false,sibukM=false,urlMap={},tabSekarang='beranda',edit=null,baru=false,sharedFile=null;
+const DB='saldo-beasiswa',VER=4,STORES=['config','nota','potong','files','kantong','masuk','hutang'];
+let db=null,awal=null,nota=[],potong=[],masuk=[],hutang=[],semuaNota=[],semuaPotong=[],semuaMasuk=[],kantongMap={},lama=null;
+let aktif=null,siap=false,sibuk=false,sibukP=false,sibukM=false,sibukH=false,urlMap={},tabSekarang='beranda',edit=null,editH=null,baru=false,sharedFile=null;
 
 function bukaDb(){
   return new Promise((res,rej)=>{
     const r=indexedDB.open(DB,VER);
     r.onupgradeneeded=()=>{
       const d=r.result;
-      STORES.forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'})});
+      STORES.forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,s==='hutang'?{keyPath:'id',autoIncrement:true}:{keyPath:'id'})});
     };
     r.onsuccess=()=>res(r.result);
     r.onerror=()=>rej(r.error);
@@ -29,11 +29,11 @@ function toko(n,mode){return db.transaction(n,mode||'readonly').objectStore(n)}
 function minta(n,fn){return new Promise((res,rej)=>{const r=fn(toko(n));r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 const getAll=n=>minta(n,s=>s.getAll());
 const ambil=(n,id)=>minta(n,s=>s.get(id));
-function tulis(n,val){return new Promise((res,rej)=>{const r=toko(n,'readwrite').put(val);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
+function tulis(n,val){return new Promise((res,rej)=>{const r=toko(n,'readwrite').put(val);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function hapus(n,id){return new Promise((res,rej)=>{const r=toko(n,'readwrite').delete(id);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 function kosongkan(n){return new Promise((res,rej)=>{const r=toko(n,'readwrite').clear();r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 
-const idK=x=>x.kantong||'beasiswa';
+const idK=x=>x.kantongId||x.kantong||'beasiswa';
 const fileInputRequired=b=>{$('file').required=b};
 const langsung=()=>aktif!==null&&aktif!=='beasiswa';
 const jumlah=a=>a.reduce((x,n)=>x+(Number(n.nominal)||0),0);
@@ -41,7 +41,13 @@ const modal=k=>{
   const m=semuaMasuk.filter(x=>idK(x)===k.id);
   return k.awal==null&&!m.length?null:(Number(k.awal)||0)+jumlah(m);
 };
-const keluar=k=>jumlah((k.id==='beasiswa'?semuaPotong:semuaNota).filter(x=>idK(x)===k.id));
+const keluar=k=>jumlah((k.id==='beasiswa'?semuaPotong:[...semuaNota,...semuaPotong]).filter(x=>idK(x)===k.id));
+function saldoKantong(kantongId){
+  if(!kantongId)return 0;
+  const k=semuaKantong().find(x=>x.id===kantongId);
+  if(!k)return 0;
+  return (Number(k.awal)||0)+jumlah(semuaMasuk.filter(x=>idK(x)===kantongId))-jumlah(semuaPotong.filter(x=>idK(x)===kantongId));
+}
 const semuaKantong=()=>{
   const m={beasiswa:{nama:'Beasiswa',awal:lama,dibuat:0},...kantongMap};
   return Object.entries(m).filter(([,k])=>!k.hapus).map(([id,k])=>({...k,id})).sort((a,b)=>(a.dibuat||0)-(b.dibuat||0));
@@ -50,7 +56,7 @@ const kAktif=()=>semuaKantong().find(k=>k.id===aktif);
 const LN=()=>kAktif()?.ln||(langsung()?'Pembayaran':'Nota');
 const LP=()=>kAktif()?.lp||'Potongan';
 
-const total=()=>jumlah(langsung()?nota:potong);
+const total=()=>langsung()?jumlah(nota)+jumlah(potong):jumlah(potong);
 const sudah=()=>new Set(potong.flatMap(p=>p.notaIds||[]));
 const menunggu=()=>{const s=sudah();return nota.filter(n=>!s.has(n.id))};
 const layak=()=>menunggu().filter(n=>periode(tglKirim(n))<=$('tglP').value.slice(0,7));
@@ -135,16 +141,98 @@ function daftarP(){
   if(!potong.length)L.append(el('p','meta','Belum ada '+LP().toLowerCase()+'.'));
   [...potong].sort((a,b)=>String(b.tgl).localeCompare(String(a.tgl))||b.dibuat-a.dibuat).forEach(p=>{
     const d=el('div','item'),top=el('div','top'),h=el('button','sec','Hapus');
-    top.append(el('span','',p.ket||LP()),el('span','num','-'+rp(Number(p.nominal)||0)));
+    top.append(el('span','',p.ket||p.catatan||LP()),el('span','num','-'+rp(Number(p.nominal)||0)));
     konfirmasi(h,async()=>{await hapus('potong',p.id);await muat()});
     const nm=el('button','sec','Ubah nama'),aksi=el('div','row');
-    nm.onclick=()=>ubahNama('potong',{...p,ket:p.ket||''});
+    nm.onclick=()=>ubahNama('potong',{...p,ket:p.ket||p.catatan||''});
     aksi.append(nm,h);
-    d.append(top,el('div','meta',p.tgl+' · '+(p.notaIds||[]).length+' '+LN().toLowerCase()),aksi);
+    d.append(top,el('div','meta',(p.tgl||String(p.tanggal||'').slice(0,10))+' · '+(p.notaIds||[]).length+' '+LN().toLowerCase()),aksi);
     L.append(d);
   });
   const k=tgl25(),ada=potong.some(p=>p.tgl>=iso(k)),next=new Date(k.getFullYear(),k.getMonth()+1,25);
   $('info25').textContent=ada?LP()+' periode ini sudah dicatat. Berikutnya '+next.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})+'.':LP()+' '+k.toLocaleDateString('id-ID',{day:'numeric',month:'long'})+' belum dicatat.';
+}
+
+function statusHutang(h,hariIni=hariWIB(Date.now())){
+  const sisa=(Number(h.total)||0)-(Number(h.bayar)||0);
+  if(sisa<=0)return{label:'Lunas',cls:'lunas',sisa};
+  if(h.tempo&&h.tempo<hariIni)return{label:'Terlambat',cls:'terlambat',sisa};
+  return{label:'Aktif',cls:'aktif',sisa};
+}
+
+function daftarH(){
+  const L=$('listH');if(!L)return;
+  L.textContent='';
+  if(!hutang.length){L.append(el('p','meta','Belum ada hutang. Tekan + Tambah Hutang.'));return}
+  const hariIni=hariWIB(Date.now()),ks=semuaKantong();
+  [...hutang].sort((a,b)=>(statusHutang(a,hariIni).sisa<=0)-(statusHutang(b,hariIni).sisa<=0)||String(a.tempo||'').localeCompare(String(b.tempo||''))).forEach(h=>{
+    const tot=Number(h.total)||0,byr=Number(h.bayar)||0,st=statusHutang(h,hariIni);
+    const k=h.kantongId?ks.find(x=>x.id===h.kantongId):null;
+    const d=el('div','item'),top=el('div','top'),aksi=el('div','row');
+    top.append(el('span','',h.nama),el('span','chip '+st.cls,st.label));
+    const baris=(a,b)=>{const r=el('div','top');r.append(el('span','',a),el('span','num',b));return r};
+    const meta=el('div','meta','Tempo: '+(h.tempo||'-')+' · Sumber: '+(k?k.nama:'-')+' · Cash siap setor: '+(k?rp(saldoKantong(k.id)):'-'));
+    const bayarBtn=el('button','','Bayar');
+    bayarBtn.disabled=st.sisa<=0;
+    bayarBtn.onclick=()=>bukaBayarHutang(h.id);
+    const editBtn=el('button','sec','Edit');
+    editBtn.onclick=()=>formHutang(h);
+    aksi.append(bayarBtn,editBtn);
+    if(byr===0){
+      const hapusBtn=el('button','sec','Hapus');
+      konfirmasi(hapusBtn,()=>hapusHutang(h.id));
+      aksi.append(hapusBtn);
+    }
+    d.append(top,baris('Total',rp(tot)),baris('Terbayar',rp(byr)),baris('Sisa',rp(st.sisa)),meta,aksi);
+    L.append(d);
+  });
+}
+
+async function simpanHutang(nama,total,tempo,kantongId){
+  const nm=String(nama||'').trim(),tot=Number(total);
+  if(!nm)throw new Error('Nama hutang wajib diisi.');
+  if(!(tot>0))throw new Error('Total nominal harus lebih dari 0.');
+  if(!tempo)throw new Error('Tanggal jatuh tempo wajib diisi.');
+  const id=await tulis('hutang',{nama:nm,total:tot,bayar:0,tempo,kantongId:kantongId||null,created:Date.now()});
+  await muat();
+  return id;
+}
+
+async function editHutang(id,nama,total,tempo,kantongId){
+  const h=hutang.find(x=>x.id===id)||await ambil('hutang',id);
+  if(!h)throw new Error('Hutang tidak ditemukan.');
+  const nm=String(nama||'').trim(),tot=Number(total),byr=Number(h.bayar)||0;
+  if(!nm)throw new Error('Nama hutang wajib diisi.');
+  if(!(tot>0))throw new Error('Total nominal harus lebih dari 0.');
+  if(tot<byr)throw new Error('Total tidak boleh kurang dari yang sudah dibayar ('+rp(byr)+').');
+  if(!tempo)throw new Error('Tanggal jatuh tempo wajib diisi.');
+  await tulis('hutang',{...h,nama:nm,total:tot,tempo,kantongId:kantongId||null});
+  await muat();
+}
+
+async function hapusHutang(id){
+  const h=hutang.find(x=>x.id===id)||await ambil('hutang',id);
+  if(!h)return;
+  if((Number(h.bayar)||0)!==0)throw new Error('Hutang yang sudah memiliki pembayaran tidak bisa dihapus.');
+  await hapus('hutang',id);
+  await muat();
+}
+
+async function bayarHutang(hutangId,nominal,kantongId,catatan){
+  const id=Number(hutangId),h=hutang.find(x=>x.id===id)||await ambil('hutang',id);
+  if(!h)throw new Error('Hutang tidak ditemukan.');
+  const nom=Number(nominal);
+  if(!(nom>0))throw new Error('Nominal pembayaran harus lebih dari 0.');
+  const sisa=(Number(h.total)||0)-(Number(h.bayar)||0);
+  if(nom>sisa)throw new Error('Nominal melebihi sisa hutang ('+rp(sisa)+').');
+  if(!kantongId)throw new Error('Pilih kantong pembayar.');
+  const saldo=saldoKantong(kantongId);
+  if(saldo<nom)throw new Error('Saldo kantong tidak mencukupi ('+rp(saldo)+').');
+  const ket=(catatan&&String(catatan).trim())||('Bayar hutang '+h.nama);
+  const tgl=hariWIB(Date.now()),nowIso=new Date().toISOString();
+  await tulis('potong',{id:acak(),kantong:kantongId,kantongId,tgl,tanggal:nowIso,nominal:nom,ket,catatan:ket,notaIds:[],hutangId:h.id,dibuat:Date.now()});
+  await tulis('hutang',{...h,bayar:(Number(h.bayar)||0)+nom});
+  await muat();
 }
 
 const labelSelisih=d=>d>0?'Selisih ('+LP().toLowerCase()+' lebih)':d<0?'Selisih ('+LN().toLowerCase()+' lebih)':'Selisih (pas)';
@@ -257,6 +345,7 @@ function segar(){
     document.querySelectorAll('.lp').forEach(e=>e.textContent=LP());
     rekap();daftar();daftarP();daftarM();isiNominal();
   }
+  daftarH();
   render();
 }
 
@@ -284,13 +373,14 @@ async function siapkanUrl(){
 }
 
 async function muat(){
-  const [cfg,ks,ns,ps,ms]=await Promise.all([getAll('config'),getAll('kantong'),getAll('nota'),getAll('potong'),getAll('masuk')]);
+  const [cfg,ks,ns,ps,ms,hs]=await Promise.all([getAll('config'),getAll('kantong'),getAll('nota'),getAll('potong'),getAll('masuk'),getAll('hutang')]);
   const c=cfg.find(x=>x.id==='saldo');
   lama=c&&c.awal!=null?Number(c.awal):null;
   kantongMap=Object.fromEntries(ks.map(k=>[k.id,k]));
   semuaNota=ns;
   semuaPotong=ps;
   semuaMasuk=ms;
+  hutang=hs||[];
   siap=true;
   await siapkanUrl();
   segar();
@@ -317,7 +407,7 @@ function clearSharedFile(){
 
 function tutupSheet(){
   document.querySelectorAll('.sheet').forEach(x=>x.classList.add('hidden'));
-  $('pesan').textContent=$('pesanP').textContent=$('pesanM').textContent='';
+  $('pesan').textContent=$('pesanP').textContent=$('pesanM').textContent=$('pesanH').textContent=$('pesanBH').textContent='';
   clearSharedFile();
   prosesAntreShare();
 }
@@ -422,6 +512,90 @@ $('fNota').onsubmit=async e=>{
   sibuk=false;$('kirim').textContent='Simpan';render();
 };
 
+function isiSelectKantong(sel,kosong){
+  sel.textContent='';
+  if(kosong){const o=document.createElement('option');o.value='';o.textContent='- Tidak ada -';sel.append(o)}
+  semuaKantong().forEach(k=>{
+    const o=document.createElement('option');
+    o.value=k.id;
+    o.textContent=kosong?k.nama:k.nama+' (siap setor '+rp(saldoKantong(k.id))+')';
+    sel.append(o);
+  });
+}
+
+function formHutang(h){
+  editH=h||null;
+  $('judulH').textContent=h?'Edit Hutang':'Tambah Hutang';
+  $('hNama').value=h?.nama||'';
+  $('hTotal').value=h?.total?Number(h.total).toLocaleString('id-ID'):'';
+  $('hTempo').value=h?.tempo||hariWIB(Date.now());
+  isiSelectKantong($('hKantong'),true);
+  $('hKantong').value=h?h.kantongId||'':(aktif||'');
+  $('pesanH').textContent='';
+  $('sHutang').classList.remove('hidden');
+}
+
+function updateBhInfo(){
+  const h=hutang.find(x=>x.id===Number($('bhHutang').value));
+  const kId=$('bhKantong').value;
+  const sisa=h?(Number(h.total)||0)-(Number(h.bayar)||0):0;
+  $('bhInfo').textContent=(h?'Sisa hutang: '+rp(sisa)+' · ':'')+'Cash siap setor: '+rp(saldoKantong(kId));
+}
+
+function bukaBayarHutang(hutangId){
+  const aktifH=hutang.filter(h=>(Number(h.total)||0)-(Number(h.bayar)||0)>0);
+  const sel=$('bhHutang');sel.textContent='';
+  aktifH.forEach(h=>{
+    const o=document.createElement('option');
+    const sisa=(Number(h.total)||0)-(Number(h.bayar)||0);
+    o.value=String(h.id);
+    o.textContent=h.nama+' (sisa '+rp(sisa)+')';
+    sel.append(o);
+  });
+  if(hutangId&&aktifH.some(h=>h.id===hutangId))sel.value=String(hutangId);
+  isiSelectKantong($('bhKantong'),false);
+  const dipilih=aktifH.find(h=>h.id===Number(sel.value));
+  if(dipilih?.kantongId)$('bhKantong').value=dipilih.kantongId;
+  else if(aktif)$('bhKantong').value=aktif;
+  $('bhNominal').value=$('bhCatatan').value=$('pesanBH').textContent='';
+  updateBhInfo();
+  $('sBayarHutang').classList.remove('hidden');
+}
+
+$('btnTambahHutang').onclick=()=>formHutang(null);
+$('bhHutang').onchange=()=>{
+  const h=hutang.find(x=>x.id===Number($('bhHutang').value));
+  if(h?.kantongId)$('bhKantong').value=h.kantongId;
+  updateBhInfo();
+};
+$('bhKantong').onchange=updateBhInfo;
+
+$('fHutang').onsubmit=async e=>{
+  e.preventDefault();
+  if(sibukH)return;
+  const P=$('pesanH');P.textContent='';
+  sibukH=true;$('kirimH').disabled=true;
+  try{
+    const nm=$('hNama').value,tot=angka($('hTotal').value),tmp=$('hTempo').value,kId=$('hKantong').value||null;
+    if(editH)await editHutang(editH.id,nm,tot,tmp,kId);
+    else await simpanHutang(nm,tot,tmp,kId);
+    tutupSheet();
+  }catch(x){P.textContent=x.message}
+  sibukH=false;$('kirimH').disabled=false;
+};
+
+$('fBayarHutang').onsubmit=async e=>{
+  e.preventDefault();
+  if(sibukH)return;
+  const P=$('pesanBH');P.textContent='';
+  sibukH=true;$('kirimBH').disabled=true;
+  try{
+    await bayarHutang($('bhHutang').value,angka($('bhNominal').value),$('bhKantong').value,$('bhCatatan').value);
+    tutupSheet();
+  }catch(x){P.textContent=x.message}
+  sibukH=false;$('kirimBH').disabled=false;
+};
+
 $('fPotong').onsubmit=async e=>{
   e.preventDefault();
   const P=$('pesanP'),n=angka($('nomP').value);P.textContent='';
@@ -476,9 +650,9 @@ function base64KeBlob(b64,tipe){const s=atob(b64),u=new Uint8Array(s.length);for
 $('btnBackup').onclick=async()=>{
   const B=$('btnBackup');B.disabled=true;
   try{
-    const [cfg,ks,ns,ps,ms,fs]=await Promise.all([getAll('config'),getAll('kantong'),getAll('nota'),getAll('potong'),getAll('masuk'),getAll('files')]);
+    const [cfg,ks,ns,ps,ms,fs,hs]=await Promise.all([getAll('config'),getAll('kantong'),getAll('nota'),getAll('potong'),getAll('masuk'),getAll('files'),getAll('hutang')]);
     const files=[];for(const f of fs)files.push({id:f.id,tipe:f.tipe,nama:f.nama,data:await blobKeBase64(f.data)});
-    const data={versi:3,dibuat:new Date().toISOString(),config:cfg,kantong:ks,nota:ns,potong:ps,masuk:ms,files};
+    const data={versi:4,dibuat:new Date().toISOString(),config:cfg,kantong:ks,nota:ns,potong:ps,masuk:ms,hutang:hs,files};
     await simpanDanBagikan(new Blob([JSON.stringify(data)],{type:'application/json'}),'mydoit-backup-'+iso(new Date())+'.json',true);
   }catch(e){setStatus('Gagal backup: '+e.message)}
   B.disabled=false;
@@ -489,7 +663,7 @@ $('fileRestore').onchange=async()=>{
   let data;
   try{data=JSON.parse(await f.text())}catch(e){alert('File backup tidak valid.');return}
   if(!data||!Array.isArray(data.nota)||!Array.isArray(data.potong)||!Array.isArray(data.files)||!Array.isArray(data.config)){alert('File backup tidak dikenali.');return}
-  if(!confirm('Restore akan MENIMPA semua data saat ini: kantong, saldo awal, saldo masuk, nota, potongan, dan file nota. Lanjutkan?'))return;
+  if(!confirm('Restore akan MENIMPA semua data saat ini: kantong, saldo awal, saldo masuk, nota, potongan, hutang, dan file nota. Lanjutkan?'))return;
   try{
     await Promise.all(STORES.map(kosongkan));
     for(const c of data.config)await tulis('config',c);
@@ -497,6 +671,7 @@ $('fileRestore').onchange=async()=>{
     for(const n of data.nota)await tulis('nota',n);
     for(const p of data.potong)await tulis('potong',p);
     if(Array.isArray(data.masuk))for(const m of data.masuk)await tulis('masuk',m);
+    if(Array.isArray(data.hutang))for(const h of data.hutang)await tulis('hutang',h);
     for(const f of data.files)await tulis('files',{id:f.id,tipe:f.tipe,nama:f.nama,data:base64KeBlob(f.data,f.tipe)});
     keRumah();
     await muat();
