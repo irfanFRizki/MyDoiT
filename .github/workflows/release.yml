@@ -30,8 +30,17 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
-      - name: Add Android platform and sync plugins
-        run: npx cap add android && npx cap sync android
+      - name: Add Android platform, inject web version, and sync plugins
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$TAG_VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "Expected a vX.Y.Z tag, got: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          npx cap add android
+          sed -i "1i var APP_VERSION='$TAG_VERSION';" www/app.js
+          npx cap sync android
 
       - name: Switch MainActivity to Kotlin and configure Gradle
         run: |
@@ -82,7 +91,6 @@ jobs:
           sed -i "s/^        versionName \".*\"/        versionName \"$TAG_VERSION\"/" android/app/build.gradle
           grep -q "versionCode $VERSION_CODE" android/app/build.gradle
           grep -q "versionName \"$TAG_VERSION\"" android/app/build.gradle
-          sed -i "1i var APP_VERSION='$TAG_VERSION';" www/app.js
           python3 - <<'PY'
           from pathlib import Path
           import re
