@@ -32,9 +32,11 @@ button:disabled{opacity:.45;cursor:default}
 .item .row{justify-content:flex-end}
 .top{display:flex;justify-content:space-between;gap:10px}.top span:first-child{overflow-wrap:anywhere;min-width:0}
 .meta{color:var(--mut);font-size:12px;margin:2px 0 6px}
-nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
-nav button{background:none;color:var(--mut);border-radius:0;padding:13px 0;font-weight:500;font-size:13px;border-top:2px solid transparent}
+nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:var(--mut);border-radius:0;padding:13px 0;font-weight:500;font-size:12px;border-top:2px solid transparent;overflow:hidden;text-overflow:ellipsis}
 nav button[aria-current]{color:var(--g);border-top-color:var(--g);font-weight:700}
+body.langsung .j{display:none!important}
+body:not(.langsung) .g{display:none!important}
 .sheet{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;justify-content:center;z-index:2}
 .sheet>div{width:100%;max-width:520px;max-height:92%;overflow-y:auto;background:var(--card);border-radius:16px 16px 0 0;border-top:1px solid var(--line);padding:14px 16px 20px}
 .sheet form>button{width:100%;margin-top:6px}

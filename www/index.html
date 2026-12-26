@@ -16,7 +16,7 @@
 <div style="padding:8px 12px 12px;flex:none">
 <div class="card">
 <h2>Backup &amp; restore</h2>
-<p class="meta">Backup menyimpan semua kantong, saldo awal, nota, potongan, dan file nota ke satu file JSON. Restore menimpa semua data saat ini.</p>
+<p class="meta">Backup menyimpan semua kantong, saldo awal, saldo masuk, nota, potongan, dan file nota ke satu file JSON. Restore menimpa semua data saat ini.</p>
 <div class="row">
 <button class="sec" id="btnBackup">Backup</button>
 <button class="sec" id="btnRestore">Restore</button>
@@ -35,19 +35,27 @@
 <div style="color:var(--mut);font-size:12px">Sisa saldo</div>
 <div id="sisa" class="num">–</div>
 <div class="bar"><div id="fill"></div></div>
-<div class="row stat"><span>Saldo awal: <b id="awal">–</b></span><span>Terpotong: <b id="pakai">–</b></span></div>
+<div class="row stat"><span>Dana masuk: <b id="awal">–</b></span><span>Keluar: <b id="pakai">–</b></span></div>
 </div>
-<div class="duo">
+<div class="duo j">
 <div class="card"><small><span class="ln">Nota</span> menunggu</small><b id="tunggu">–</b></div>
 <div class="card"><small id="labelBln">Nota periode ini</small><b id="blnIni">–</b></div>
 </div>
-<div class="card">
+<div class="card j">
 <div class="top"><span>Total <span class="ln">Nota</span></span><span class="num" id="totNota">–</span></div>
 <div class="top"><span>Total <span class="lp">Potongan</span></span><span class="num" id="totPot">–</span></div>
 <div class="top" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px;color:var(--c)"><span id="labelSel">Selisih</span><span class="num" id="selisih">–</span></div>
 </div>
-<div class="card"><div class="meta" id="info25"></div><div class="duo"><button data-sheet="sNota">+ <span class="ln">Nota</span></button><button data-sheet="sPotong">+ <span class="lp">Potongan</span></button></div></div>
+<button class="g" data-sheet="sMasuk">+ Saldo masuk</button>
+<button class="g" data-sheet="sNota">+ <span class="ln">Nota</span></button>
+<button class="sec j" data-sheet="sMasuk" style="padding:10px">+ Saldo masuk</button>
+<div class="card j"><div class="meta" id="info25"></div><div class="duo"><button data-sheet="sNota">+ <span class="ln">Nota</span></button><button data-sheet="sPotong">+ <span class="lp">Potongan</span></button></div></div>
 <div class="row"><button class="sec" id="csv" disabled>Unduh CSV</button></div>
+</div>
+
+<div class="tab" id="t-masuk" hidden>
+<div class="kepala"><h2>Saldo masuk</h2><button data-sheet="sMasuk">+ Saldo</button></div>
+<div id="listM" class="scroll"></div>
 </div>
 
 <div class="tab" id="t-nota" hidden>
@@ -61,14 +69,15 @@
 </div>
 
 <div class="tab" id="t-rekap" hidden>
-<div><h2>Rekap per bulan</h2><div class="meta">Kirim tgl 5 bulan lalu s.d. tgl 4 pukul 23.59 WIB, dibayar tgl 25.</div></div>
+<div><h2>Rekap per bulan</h2><div class="meta j">Kirim tgl 5 bulan lalu s.d. tgl 4 pukul 23.59 WIB, dibayar tgl 25.</div></div>
 <div id="bulan" class="scroll"></div>
 </div>
 </main>
 <nav>
 <button data-tab="beranda" aria-current="page">Beranda</button>
+<button data-tab="masuk">Masuk</button>
 <button data-tab="nota"><span class="ln">Nota</span></button>
-<button data-tab="potong"><span class="lp">Potongan</span></button>
+<button class="j" data-tab="potong"><span class="lp">Potongan</span></button>
 <button data-tab="rekap">Rekap</button>
 </nav>
 </div>
@@ -77,15 +86,16 @@
 <div class="kepala"><h2>Tambah <span class="ln">Nota</span></h2><button class="sec" data-tutup>Tutup</button></div>
 <form id="fNota">
 <label for="tgl">Tanggal pembelian</label><input id="tgl" type="date" required>
-<label for="tglK">Tanggal nota dikirim (WIB)</label><input id="tglK" type="date" required>
-<p id="infoK" style="color:var(--c);font-size:13px;margin:4px 0 0"></p>
+<label class="j" for="tglK">Tanggal nota dikirim (WIB)</label><input class="j" id="tglK" type="date" required>
+<p class="j" id="infoK" style="color:var(--c);font-size:13px;margin:4px 0 0"></p>
 <label for="ket">Keterangan</label><input id="ket" placeholder="mis. Buku modul semester 8" maxlength="200" required>
 <label for="nominal">Nominal (Rp)</label><input id="nominal" class="rp" inputmode="numeric" required>
-<label for="jenis">Jenis</label>
-<select id="jenis"><option value="Diganti">Diganti (sudah saya bayar dulu)</option><option value="Dibayarkan">Dibayarkan (dibayar dari beasiswa)</option></select>
-<label for="file">Nota (foto atau PDF, wajib)</label><input id="file" type="file" accept="image/*,application/pdf" required>
+<label class="j" for="jenis">Jenis</label>
+<select class="j" id="jenis"><option value="Diganti">Diganti (sudah saya bayar dulu)</option><option value="Dibayarkan">Dibayarkan (dibayar dari beasiswa)</option></select>
+<label for="file"><span class="j">Nota</span><span class="g">Bukti bayar</span> (foto atau PDF, wajib)</label><input id="file" type="file" accept="image/*,application/pdf" required>
+<p id="fileShareInfo" class="meta hidden" style="color:var(--c);margin:4px 0 0"></p>
 <p id="pesan" role="alert" style="color:var(--r);margin:8px 0"></p>
-<button id="kirim" disabled>Unggah nota</button>
+<button id="kirim" disabled>Simpan</button>
 </form>
 </div></div>
 
@@ -104,17 +114,35 @@
 <div class="kepala"><h2 id="judulK">Kantong baru</h2><button class="sec" data-tutup>Tutup</button></div>
 <form id="fKantong">
 <label for="kNama">Nama (tampil sebagai "Saldo …")</label><input id="kNama" maxlength="40" required placeholder="mis. Harian">
-<label for="kAwal">Saldo awal (Rp)</label><input id="kAwal" class="rp" inputmode="numeric" required>
+<div id="kBaru"><label for="kAwal">Dana awal (Rp, boleh kosong)</label><input id="kAwal" class="rp" inputmode="numeric">
+<label for="kCat">Catatan dana awal</label><input id="kCat" maxlength="200" placeholder="mis. Transfer gaji"></div>
 <label for="kLn">Sebutan untuk nota</label><input id="kLn" maxlength="20" placeholder="Nota">
-<label for="kLp">Sebutan untuk potongan</label><input id="kLp" maxlength="20" placeholder="Potongan">
+<label class="j" for="kLp">Sebutan untuk potongan</label><input class="j" id="kLp" maxlength="20" placeholder="Potongan">
 <button>Simpan</button>
 </form>
 <button class="sec hidden" id="kHapus" style="margin-top:14px">Hapus kantong</button>
 </div></div>
 
+<div class="sheet hidden" id="sMasuk"><div>
+<div class="kepala"><h2>Saldo masuk</h2><button class="sec" data-tutup>Tutup</button></div>
+<form id="fMasuk">
+<label for="mTgl">Tanggal</label><input id="mTgl" type="date" required>
+<label for="mKet">Catatan</label><input id="mKet" maxlength="200" required placeholder="mis. Dana dari gaji">
+<label for="mNom">Nominal (Rp)</label><input id="mNom" class="rp" inputmode="numeric" required>
+<p id="pesanM" role="alert" style="color:var(--r);margin:8px 0"></p>
+<button id="kirimM" disabled>Tambah saldo</button>
+</form>
+</div></div>
+
 <div class="sheet hidden" id="sNama"><div>
 <div class="kepala"><h2>Ubah nama</h2><button class="sec" data-tutup>Tutup</button></div>
 <form id="fNama"><label for="eNama">Nama</label><input id="eNama" maxlength="200" required><button>Simpan</button></form>
+</div></div>
+
+<div class="sheet hidden" id="sPilihKantong"><div>
+<div class="kepala"><h2>Pilih kantong untuk file</h2><button class="sec" data-tutup>Tutup</button></div>
+<p id="sharePilihInfo" class="meta"></p>
+<div id="listPilihKantong" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
 </div></div>
 
 <div id="lihat" class="hidden"><img id="foto" alt="Foto nota"><button id="tutup">Tutup</button></div>
