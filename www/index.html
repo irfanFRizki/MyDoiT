@@ -70,7 +70,14 @@
 
 <div class="tab" id="t-rekap" hidden>
 <div><h2>Rekap per bulan</h2><div class="meta j">Kirim tgl 5 bulan lalu s.d. tgl 4 pukul 23.59 WIB, dibayar tgl 25.</div></div>
-<div id="bulan" class="scroll"></div>
+<div id="bulan"></div>
+<div><h2>Rekap hutang</h2></div>
+<div class="card">
+<div class="top"><span>Total hutang</span><span class="num" id="rhTotal">–</span></div>
+<div class="top"><span>Sudah dibayar</span><span class="num" id="rhBayar">–</span></div>
+<div class="top" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px;color:var(--c)"><span>Total sisa</span><span class="num" id="rhSisa">–</span></div>
+</div>
+<div id="listRekapHutang"></div>
 </div>
 
 <div class="tab" id="t-hutang" hidden>

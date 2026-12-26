@@ -300,6 +300,33 @@ function rekap(){
   });
 }
 
+function rekapHutang(){
+  const L=$('listRekapHutang');if(!L)return;
+  const hariIni=hariWIB(Date.now());
+  let tot=0,byr=0;
+  hutang.forEach(h=>{tot+=Number(h.total)||0;byr+=Number(h.bayar)||0});
+  $('rhTotal').textContent=rp(tot);
+  $('rhBayar').textContent=rp(byr);
+  $('rhSisa').textContent=rp(tot-byr);
+  L.textContent='';
+  const aktifList=[...hutang].filter(h=>statusHutang(h,hariIni).sisa>0).sort((a,b)=>String(a.tempo||'').localeCompare(String(b.tempo||'')));
+  if(!aktifList.length){L.append(el('p','meta',hutang.length?'Semua hutang sudah lunas.':'Belum ada hutang.'));return}
+  const baris=(a,b)=>{const r=el('div','top');r.append(el('span','',a),el('span','num',b));return r};
+  aktifList.forEach(h=>{
+    const t=Number(h.total)||0,b=Number(h.bayar)||0,st=statusHutang(h,hariIni);
+    const d=el('div','item'),top=el('div','top'),aksi=el('div','row');
+    top.append(el('span','',h.nama),el('span','chip '+st.cls,st.label));
+    d.onclick=()=>bukaBayarHutang(h.id);
+    const bayarBtn=el('button','','Bayar');
+    bayarBtn.onclick=e=>{e.stopPropagation();bukaBayarHutang(h.id)};
+    const editBtn=el('button','sec','Edit');
+    editBtn.onclick=e=>{e.stopPropagation();formHutang(h)};
+    aksi.append(bayarBtn,editBtn);
+    d.append(top,baris('Total',rp(t)),baris('Dibayar',rp(b)),baris('Sisa',rp(st.sisa)),el('div','meta','Jatuh tempo: '+(h.tempo||'-')),aksi);
+    L.append(d);
+  });
+}
+
 function daftar(){
   const L=$('list');L.textContent='';
   if(!nota.length){L.append(el('p','meta','Belum ada '+LN().toLowerCase()+'. Tekan + '+LN()+' untuk menambah.'));return}
@@ -346,6 +373,7 @@ function segar(){
     rekap();daftar();daftarP();daftarM();isiNominal();
   }
   daftarH();
+  rekapHutang();
   render();
 }
 

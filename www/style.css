@@ -48,3 +48,4 @@ body:not(.langsung) .g{display:none!important}
 .chip.lunas{background:#39ff8822;color:var(--g);border:1px solid #39ff8855}
 .chip.terlambat{background:#ff6b6b22;color:var(--r);border:1px solid #ff6b6b55}
 .chip.aktif{background:#8aa0a822;color:var(--mut);border:1px solid var(--line)}
+#listRekapHutang .item{cursor:pointer}
