@@ -1,0 +1,11 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Log
+*.log
+
+# Data pribadi / hasil backup aplikasi (jangan dikomit)
+saldo-beasiswa-backup-*.json
+beasiswa.csv
