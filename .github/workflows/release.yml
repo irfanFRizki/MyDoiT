@@ -40,6 +40,36 @@ jobs:
           fi
           npx cap add android
           sed -i "1i var APP_VERSION='$TAG_VERSION';" www/app.js
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          manifest_path = Path('android/app/src/main/AndroidManifest.xml')
+          ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
+          tree = ET.parse(manifest_path)
+          root = tree.getroot()
+          ns = '{http://schemas.android.com/apk/res/android}'
+          app = root.find('application')
+          activity = next(
+              (a for a in app.findall('activity') if a.attrib.get(f'{ns}name') == '.MainActivity'),
+              None,
+          )
+          if activity is None:
+              raise SystemExit('Could not locate .MainActivity in AndroidManifest.xml')
+          existing_mimes = {
+              d.attrib.get(f'{ns}mimeType')
+              for flt in activity.findall('intent-filter')
+              if any(act.attrib.get(f'{ns}name') == 'android.intent.action.SEND' for act in flt.findall('action'))
+              for d in flt.findall('data')
+          }
+          for mime in ('image/*', 'application/pdf'):
+              if mime not in existing_mimes:
+                  flt = ET.SubElement(activity, 'intent-filter')
+                  ET.SubElement(flt, 'action', {f'{ns}name': 'android.intent.action.SEND'})
+                  ET.SubElement(flt, 'category', {f'{ns}name': 'android.intent.category.DEFAULT'})
+                  ET.SubElement(flt, 'data', {f'{ns}mimeType': mime})
+          ET.indent(tree, space='    ')
+          tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
+          PY
           npx cap sync android
 
       - name: Switch MainActivity to Kotlin and configure Gradle
@@ -147,17 +177,17 @@ jobs:
         run: cd android && ./gradlew assembleRelease
 
       - name: Rename APK
-        run: mv android/app/build/outputs/apk/release/app-release.apk "saldo-beasiswa-${GITHUB_REF_NAME}.apk"
+        run: mv android/app/build/outputs/apk/release/app-release.apk "mydoit-${GITHUB_REF_NAME}.apk"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: saldo-beasiswa-${{ github.ref_name }}.apk
+          files: mydoit-${{ github.ref_name }}.apk
           body: |
-            Saldo Beasiswa ${{ github.ref_name }}
+            MyDoiT ${{ github.ref_name }}
 
-            Fitur: pencatatan saldo beasiswa, nota dan potongan, ekspor CSV, serta backup/restore JSON.
-            APK: `saldo-beasiswa-${{ github.ref_name }}.apk`
+            Fitur: multi-kantong, saldo masuk, nota dan potongan, share-target foto/PDF, ekspor CSV, serta backup/restore JSON.
+            APK: `mydoit-${{ github.ref_name }}.apk`
 
       - name: Cleanup signing files
         if: always()
