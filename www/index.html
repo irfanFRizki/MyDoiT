@@ -6,6 +6,7 @@
 <title>MyDoiT</title>
 <meta name="description" content="MyDoiT, aplikasi kantong uang saku. Tiap kartu punya saldo sendiri; unggah nota foto atau PDF, catat potongan, lihat selisih dan rekap per bulan. Tampilan gelap.">
 <!-- Google Fonts dibundel lokal di www/fonts/ via @font-face di style.css: https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap -->
+<link rel="icon" type="image/png" href="icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -71,11 +72,13 @@
 <div class="tab" id="t-rekap" hidden>
 <div><h2>Rekap per bulan</h2><div class="meta j">Kirim tgl 5 bulan lalu s.d. tgl 4 pukul 23.59 WIB, dibayar tgl 25.</div></div>
 <div id="bulan"></div>
+<div id="rekapHutangSec">
 <div><h2>Rekap hutang</h2></div>
 <div class="card">
 <div class="top"><span>Total hutang</span><span class="num" id="rhTotal">–</span></div>
 <div class="top"><span>Sudah dibayar</span><span class="num" id="rhBayar">–</span></div>
 <div class="top" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px;color:var(--c)"><span>Total sisa</span><span class="num" id="rhSisa">–</span></div>
+</div>
 </div>
 </div>
 

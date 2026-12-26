@@ -75,6 +75,7 @@ jobs:
       - name: Switch MainActivity to Kotlin and configure Gradle
         run: |
           set -euo pipefail
+          cp -r android-res/* android/app/src/main/res/
           cp kotlin/MainActivity.kt android/app/src/main/java/com/irfanfrizki/mydoit/MainActivity.kt
           rm -f android/app/src/main/java/com/irfanfrizki/mydoit/MainActivity.java
           python3 - <<'PY'

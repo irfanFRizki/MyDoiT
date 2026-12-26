@@ -10,16 +10,34 @@ const namaBulan=k=>{const [y,m]=k.split('-');return new Date(y,m-1,1).toLocaleDa
 const tgl25=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()-(d.getDate()<25?1:0),25)};
 const acak=()=>Date.now()+'-'+Math.random().toString(36).slice(2,7);
 
-const DB='saldo-beasiswa',VER=4,STORES=['config','nota','potong','files','kantong','masuk','hutang'];
+const DB='saldo-beasiswa',VER=5,STORES=['config','nota','potong','files','kantong','masuk','hutang'];
 let db=null,awal=null,nota=[],potong=[],masuk=[],hutang=[],semuaNota=[],semuaPotong=[],semuaMasuk=[],kantongMap={},lama=null;
 let aktif=null,siap=false,sibuk=false,sibukP=false,sibukM=false,sibukH=false,urlMap={},tabSekarang='beranda',edit=null,editH=null,baru=false,sharedFile=null;
 
 function bukaDb(){
   return new Promise((res,rej)=>{
     const r=indexedDB.open(DB,VER);
-    r.onupgradeneeded=()=>{
-      const d=r.result;
+    r.onupgradeneeded=e=>{
+      const d=r.result,tx=r.transaction;
       STORES.forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,s==='hutang'?{keyPath:'id',autoIncrement:true}:{keyPath:'id'})});
+      if(e.oldVersion<5){
+        const ks=tx.objectStore('kantong');
+        ks.getAll().onsuccess=ev=>{
+          const list=ev.target.result||[];
+          let adaBeasiswa=false;
+          list.forEach(k=>{
+            if(k.id==='beasiswa')adaBeasiswa=true;
+            const f=k.id==='beasiswa';
+            ks.put({...k,hideMasuk:k.hideMasuk??f,hideHutang:k.hideHutang??f});
+          });
+          if(!adaBeasiswa){
+            tx.objectStore('config').get('saldo').onsuccess=ce=>{
+              const c=ce.target.result;
+              ks.put({id:'beasiswa',nama:'Beasiswa',awal:c&&c.awal!=null?Number(c.awal):null,dibuat:0,hideMasuk:true,hideHutang:true});
+            };
+          }
+        };
+      }
     };
     r.onsuccess=()=>res(r.result);
     r.onerror=()=>rej(r.error);
@@ -49,8 +67,9 @@ function saldoKantong(kantongId){
   return (Number(k.awal)||0)+jumlah(semuaMasuk.filter(x=>idK(x)===kantongId))-jumlah(semuaPotong.filter(x=>idK(x)===kantongId));
 }
 const semuaKantong=()=>{
-  const m={beasiswa:{nama:'Beasiswa',awal:lama,dibuat:0},...kantongMap};
-  return Object.entries(m).filter(([,k])=>!k.hapus).map(([id,k])=>({...k,id})).sort((a,b)=>(a.dibuat||0)-(b.dibuat||0));
+  const b=kantongMap.beasiswa;
+  const m={...kantongMap,beasiswa:{nama:'Beasiswa',awal:lama,dibuat:0,hideMasuk:true,hideHutang:true,...(b||{}),awal:b&&b.awal!=null?b.awal:lama}};
+  return Object.entries(m).filter(([,k])=>!k.hapus).map(([id,k])=>({hideMasuk:id==='beasiswa',hideHutang:id==='beasiswa',...k,id})).sort((a,b)=>(a.dibuat||0)-(b.dibuat||0));
 };
 const kAktif=()=>semuaKantong().find(k=>k.id===aktif);
 const LN=()=>kAktif()?.ln||(langsung()?'Pembayaran':'Nota');
@@ -84,6 +103,15 @@ function keRumah(){
   aktif=null;
   $('app').classList.add('hidden');
   $('rumah').classList.remove('hidden');
+}
+
+function aturVisibilitasTab(k){
+  const hm=!!k?.hideMasuk,hh=!!k?.hideHutang;
+  const bm=document.querySelector('[data-tab="masuk"]'),bh=document.querySelector('[data-tab="hutang"]');
+  if(bm)bm.classList.toggle('hidden',hm);
+  if(bh)bh.classList.toggle('hidden',hh);
+  if($('rekapHutangSec'))$('rekapHutangSec').classList.toggle('hidden',hh);
+  if((tabSekarang==='masuk'&&hm)||(tabSekarang==='hutang'&&hh))switchTab('beranda');
 }
 
 function buka(id){
@@ -163,9 +191,10 @@ function statusHutang(h,hariIni=hariWIB(Date.now())){
 function daftarH(){
   const L=$('listH');if(!L)return;
   L.textContent='';
-  if(!hutang.length){L.append(el('p','meta','Belum ada hutang. Tekan + Tambah Hutang.'));return}
+  const daftar=hutang.filter(h=>!h.kantongId||h.kantongId===aktif);
+  if(!daftar.length){L.append(el('p','meta','Belum ada hutang. Tekan + Tambah Hutang.'));return}
   const hariIni=hariWIB(Date.now()),ks=semuaKantong();
-  [...hutang].sort((a,b)=>(statusHutang(a,hariIni).sisa<=0)-(statusHutang(b,hariIni).sisa<=0)||String(a.tempo||'').localeCompare(String(b.tempo||''))).forEach(h=>{
+  [...daftar].sort((a,b)=>(statusHutang(a,hariIni).sisa<=0)-(statusHutang(b,hariIni).sisa<=0)||String(a.tempo||'').localeCompare(String(b.tempo||''))).forEach(h=>{
     const tot=Number(h.total)||0,byr=Number(h.bayar)||0,st=statusHutang(h,hariIni);
     const k=h.kantongId?ks.find(x=>x.id===h.kantongId):null;
     const d=el('div','item'),top=el('div','top'),aksi=el('div','row');
@@ -301,9 +330,11 @@ function rekap(){
 }
 
 function rekapHutang(){
-  if(!$('rhTotal'))return;
+  const k=kAktif(),hh=!!k?.hideHutang;
+  if($('rekapHutangSec'))$('rekapHutangSec').classList.toggle('hidden',hh);
+  if(!$('rhTotal')||hh)return;
   let tot=0,byr=0;
-  hutang.forEach(h=>{tot+=Number(h.total)||0;byr+=Number(h.bayar)||0});
+  hutang.filter(h=>!h.kantongId||h.kantongId===aktif).forEach(h=>{tot+=Number(h.total)||0;byr+=Number(h.bayar)||0});
   $('rhTotal').textContent=rp(tot);
   $('rhBayar').textContent=rp(byr);
   $('rhSisa').textContent=rp(tot-byr);
@@ -348,6 +379,7 @@ function segar(){
   masuk=aktif?semuaMasuk.filter(m=>idK(m)===aktif):[];
   awal=k?modal(k):null;
   document.body.classList.toggle('langsung',langsung());
+  aturVisibilitasTab(k);
   if(k){
     $('judul').textContent='Saldo '+k.nama;
     document.querySelectorAll('.ln').forEach(e=>e.textContent=LN());
@@ -422,6 +454,8 @@ function tutupSheet(){
   prosesAntreShare();
 }
 function switchTab(tab){
+  const k=kAktif();
+  if((tab==='masuk'&&k?.hideMasuk)||(tab==='hutang'&&k?.hideHutang))tab='beranda';
   tabSekarang=tab;
   document.querySelectorAll('[data-tab]').forEach(x=>{if(x.dataset.tab===tab)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
   document.querySelectorAll('.tab').forEach(t=>t.hidden=t.id!=='t-'+tab);
@@ -466,7 +500,7 @@ $('fKantong').onsubmit=async e=>{
   const nama=$('kNama').value.trim();if(!nama)return;
   const id=baru?acak():aktif,lamaK=baru?null:kAktif();
   try{
-    await tulis('kantong',{id,nama,awal:lamaK?lamaK.awal??null:null,ln:$('kLn').value.trim(),lp:$('kLp').value.trim(),dibuat:lamaK?lamaK.dibuat:Date.now()});
+    await tulis('kantong',{id,nama,awal:lamaK?lamaK.awal??null:null,ln:$('kLn').value.trim(),lp:$('kLp').value.trim(),dibuat:lamaK?lamaK.dibuat:Date.now(),hideMasuk:lamaK?!!lamaK.hideMasuk:false,hideHutang:lamaK?!!lamaK.hideHutang:false});
     const dn=angka($('kAwal').value);
     if(baru&&dn)await tulis('masuk',{id:acak(),kantong:id,tgl:hariWIB(Date.now()),ket:$('kCat').value.trim()||'Dana awal',nominal:dn,dibuat:Date.now()});
     tutupSheet();
@@ -540,7 +574,7 @@ function formHutang(h){
   $('hTotal').value=h?.total?Number(h.total).toLocaleString('id-ID'):'';
   $('hTempo').value=h?.tempo||hariWIB(Date.now());
   isiSelectKantong($('hKantong'),true);
-  $('hKantong').value=h?h.kantongId||'':(aktif||'');
+  $('hKantong').value=h?h.kantongId||aktif:(aktif||'');
   $('pesanH').textContent='';
   $('sHutang').classList.remove('hidden');
 }
@@ -553,7 +587,7 @@ function updateBhInfo(){
 }
 
 function bukaBayarHutang(hutangId){
-  const aktifH=hutang.filter(h=>(Number(h.total)||0)-(Number(h.bayar)||0)>0);
+  const aktifH=hutang.filter(h=>(!h.kantongId||h.kantongId===aktif)&&(Number(h.total)||0)-(Number(h.bayar)||0)>0);
   const sel=$('bhHutang');sel.textContent='';
   aktifH.forEach(h=>{
     const o=document.createElement('option');
@@ -662,7 +696,7 @@ $('btnBackup').onclick=async()=>{
   try{
     const [cfg,ks,ns,ps,ms,fs,hs]=await Promise.all([getAll('config'),getAll('kantong'),getAll('nota'),getAll('potong'),getAll('masuk'),getAll('files'),getAll('hutang')]);
     const files=[];for(const f of fs)files.push({id:f.id,tipe:f.tipe,nama:f.nama,data:await blobKeBase64(f.data)});
-    const data={versi:4,dibuat:new Date().toISOString(),config:cfg,kantong:ks,nota:ns,potong:ps,masuk:ms,hutang:hs,files};
+    const data={versi:5,dibuat:new Date().toISOString(),config:cfg,kantong:ks,nota:ns,potong:ps,masuk:ms,hutang:hs,files};
     await simpanDanBagikan(new Blob([JSON.stringify(data)],{type:'application/json'}),'mydoit-backup-'+iso(new Date())+'.json',true);
   }catch(e){setStatus('Gagal backup: '+e.message)}
   B.disabled=false;
@@ -677,7 +711,10 @@ $('fileRestore').onchange=async()=>{
   try{
     await Promise.all(STORES.map(kosongkan));
     for(const c of data.config)await tulis('config',c);
-    if(Array.isArray(data.kantong))for(const k of data.kantong)await tulis('kantong',k);
+    if(Array.isArray(data.kantong))for(const k of data.kantong){
+      const d=Number(data.versi)<5?(k.id==='beasiswa'):false;
+      await tulis('kantong',{...k,hideMasuk:k.hideMasuk??d,hideHutang:k.hideHutang??d});
+    }
     for(const n of data.nota)await tulis('nota',n);
     for(const p of data.potong)await tulis('potong',p);
     if(Array.isArray(data.masuk))for(const m of data.masuk)await tulis('masuk',m);
