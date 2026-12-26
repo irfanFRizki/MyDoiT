@@ -5,41 +5,67 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Saldo Beasiswa</title>
 <meta name="description" content="Aplikasi pencatat saldo beasiswa. Isi saldo awal, unggah nota pembelian berupa foto atau PDF sebagai bukti, lalu catat potongan manual tiap tanggal 25. Tampilan gelap dengan riwayat nota dan unduhan CSV.">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!-- Google Fonts dibundel lokal di www/fonts/ via @font-face di style.css: https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap -->
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
+<div id="app">
 <h1>SALDO BEASISWA</h1>
 <p id="status" role="status">Memuat data…</p>
-
-<section>
-<div style="color:var(--mut)">Sisa saldo</div>
+<main>
+<div class="tab" id="t-beranda">
+<div class="card">
+<div style="color:var(--mut);font-size:12px">Sisa saldo</div>
 <div id="sisa" class="num">–</div>
 <div class="bar"><div id="fill"></div></div>
 <div class="row stat"><span>Saldo awal: <b id="awal">–</b></span><span>Terpotong: <b id="pakai">–</b></span></div>
-<p style="margin:12px 0 0"><button class="sec" id="ubah" disabled>Atur saldo awal</button></p>
-<form id="fSaldo" class="hidden">
+</div>
+<div class="duo">
+<div class="card"><small>Menunggu dibayar</small><b id="tunggu">–</b></div>
+<div class="card"><small id="labelBln">Nota periode ini</small><b id="blnIni">–</b></div>
+</div>
+<div class="card"><div class="meta" id="info25"></div><div class="duo"><button data-sheet="sNota">+ Nota</button><button data-sheet="sPotong">+ Potongan</button></div></div>
+<div class="row"><button class="sec" id="ubah" disabled>Atur saldo awal</button><button class="sec" id="csv" disabled>Unduh CSV</button></div>
+<form id="fSaldo" class="card hidden">
 <label for="saldo">Saldo awal (Rp)</label>
 <div class="row" style="flex-wrap:nowrap"><input id="saldo" class="rp" inputmode="numeric" required><button>Simpan</button></div>
 </form>
-</section>
+<div class="card">
+<h2>Backup &amp; restore</h2>
+<p class="meta">Backup menyimpan saldo awal, nota, potongan, dan file nota ke satu file JSON. Restore menimpa semua data saat ini.</p>
+<div class="row">
+<button class="sec" id="btnBackup">Backup</button>
+<button class="sec" id="btnRestore">Restore</button>
+<input id="fileRestore" type="file" accept="application/json,.json" class="hidden">
+</div>
+</div>
+</div>
 
-<section>
-<h2>Potongan tanggal 25</h2>
-<p class="meta" id="info25"></p>
-<form id="fPotong">
-<label for="tglP">Tanggal potong</label><input id="tglP" type="date" required>
-<label for="nomP">Nominal potongan (Rp)</label><input id="nomP" class="rp" inputmode="numeric" required>
-<label for="ketP">Keterangan (opsional)</label><input id="ketP" maxlength="200" placeholder="mis. Potongan gaji Desember">
-<p id="pesanP" role="alert" style="color:var(--r);margin:8px 0"></p>
-<button id="kirimP" disabled>Catat potongan</button>
-</form>
-<div id="listP"></div>
-</section>
+<div class="tab" id="t-nota" hidden>
+<div class="kepala"><h2>Daftar nota</h2><button data-sheet="sNota">+ Nota</button></div>
+<div id="list" class="scroll"></div>
+</div>
 
-<section>
-<h2>Tambah nota</h2>
+<div class="tab" id="t-potong" hidden>
+<div class="kepala"><h2>Potongan tanggal 25</h2><button data-sheet="sPotong">+ Potongan</button></div>
+<div id="listP" class="scroll"></div>
+</div>
+
+<div class="tab" id="t-rekap" hidden>
+<div><h2>Rekap per bulan</h2><div class="meta">Kirim tgl 5 bulan lalu s.d. tgl 4 pukul 23.59 WIB, dibayar tgl 25.</div></div>
+<div id="bulan" class="scroll"></div>
+</div>
+</main>
+<nav>
+<button data-tab="beranda" aria-current="page">Beranda</button>
+<button data-tab="nota">Nota</button>
+<button data-tab="potong">Potongan</button>
+<button data-tab="rekap">Rekap</button>
+</nav>
+</div>
+
+<div class="sheet hidden" id="sNota"><div>
+<div class="kepala"><h2>Tambah nota</h2><button class="sec" data-tutup>Tutup</button></div>
 <form id="fNota">
 <label for="tgl">Tanggal pembelian</label><input id="tgl" type="date" required>
 <label for="tglK">Tanggal nota dikirim (WIB)</label><input id="tglK" type="date" required>
@@ -52,29 +78,18 @@
 <p id="pesan" role="alert" style="color:var(--r);margin:8px 0"></p>
 <button id="kirim" disabled>Unggah nota</button>
 </form>
-</section>
+</div></div>
 
-<section>
-<h2>Rekap per bulan</h2>
-<p class="meta">Nota dikirim tgl 5 bulan lalu s.d. tgl 4 pukul 23.59 WIB masuk bulan itu, dibayar tgl 25.</p>
-<div id="bulan"></div>
-</section>
-
-<section>
-<div class="row" style="justify-content:space-between"><h2>Daftar nota</h2><button class="sec" id="csv">Unduh CSV</button></div>
-<div id="list"></div>
-</section>
-
-<section>
-<h2>Backup &amp; restore</h2>
-<p class="meta">Backup menyimpan saldo awal, nota, potongan, dan file nota ke satu file JSON. Restore menimpa semua data saat ini.</p>
-<div class="row">
-<button class="sec" id="btnBackup">Backup</button>
-<button class="sec" id="btnRestore">Restore</button>
-<input id="fileRestore" type="file" accept="application/json,.json" class="hidden">
-</div>
-</section>
-</main>
+<div class="sheet hidden" id="sPotong"><div>
+<div class="kepala"><h2>Catat potongan</h2><button class="sec" data-tutup>Tutup</button></div>
+<form id="fPotong">
+<label for="tglP">Tanggal potong</label><input id="tglP" type="date" required>
+<label for="nomP">Nominal potongan (Rp)</label><input id="nomP" class="rp" inputmode="numeric" required>
+<label for="ketP">Keterangan (opsional)</label><input id="ketP" maxlength="200" placeholder="mis. Potongan gaji Desember">
+<p id="pesanP" role="alert" style="color:var(--r);margin:8px 0"></p>
+<button id="kirimP" disabled>Catat potongan</button>
+</form>
+</div></div>
 
 <div id="lihat" class="hidden"><img id="foto" alt="Foto nota"><button id="tutup">Tutup</button></div>
 

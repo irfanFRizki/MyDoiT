@@ -10,7 +10,7 @@ const namaBulan=k=>{const [y,m]=k.split('-');return new Date(y,m-1,1).toLocaleDa
 const tgl25=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()-(d.getDate()<25?1:0),25)};
 
 const DB='saldo-beasiswa',VER=1;
-let db=null,awal=null,nota=[],potong=[],siap=false,sibuk=false,sibukP=false,urlMap={};
+let db=null,awal=null,nota=[],potong=[],siap=false,sibuk=false,sibukP=false,urlMap={},tabSekarang='beranda';
 
 function bukaDb(){
   return new Promise((res,rej)=>{
@@ -35,6 +35,7 @@ const layak=()=>menunggu().filter(n=>periode(tglKirim(n))<=$('tglP').value.slice
 function isiNominal(){const t=layak().reduce((a,n)=>a+Number(n.nominal),0);$('nomP').value=t?t.toLocaleString('id-ID'):''}
 function daftarP(){
   const L=$('listP');L.textContent='';
+  if(!potong.length)L.append(el('p','meta','Belum ada potongan.'));
   [...potong].sort((a,b)=>b.tgl.localeCompare(a.tgl)||b.dibuat-a.dibuat).forEach(p=>{
     const d=el('div','item'),top=el('div','top'),h=el('button','sec','Hapus');
     top.append(el('span','',p.ket||'Potongan'),el('span','num','-'+rp(Number(p.nominal))));
@@ -57,16 +58,22 @@ document.querySelectorAll('.rp').forEach(i=>i.addEventListener('input',()=>{cons
 $('tgl').value=$('tglK').value=hariWIB(Date.now());$('tglP').value=iso(tgl25());$('tglP').onchange=isiNominal;
 
 function render(){
+  const t=total();
   if(siap){
     $('status').textContent=awal===null?'Mulai dengan mengisi saldo awal.':'';
-    $('sisa').textContent=awal===null?'–':rp(awal-total());
-    $('sisa').style.color=awal!==null&&awal-total()<0?'var(--r)':'';
+    $('sisa').textContent=awal===null?'–':rp(awal-t);
+    $('sisa').style.color=awal!==null&&awal-t<0?'var(--r)':'';
     $('awal').textContent=awal===null?'–':rp(awal);
-    $('pakai').textContent=rp(total());
-    $('fill').style.width=awal?Math.min(100,total()/awal*100)+'%':'0';
+    $('pakai').textContent=rp(t);
+    const jml=a=>rp(a.reduce((x,n)=>x+(Number(n.nominal)||0),0)),kini=periode(hariWIB(Date.now()));
+    $('tunggu').textContent=jml(menunggu());
+    $('labelBln').textContent='Nota '+namaBulan(kini);
+    $('blnIni').textContent=jml(nota.filter(n=>periode(tglKirim(n))===kini));
+    $('fill').style.width=awal?Math.min(100,t/awal*100)+'%':'0';
     if(awal===null)$('fSaldo').classList.remove('hidden');
   }
   $('ubah').disabled=!siap;
+  $('csv').disabled=!siap;
   $('kirim').disabled=!siap||sibuk;
   $('kirimP').disabled=!siap||awal===null||sibukP;
 }
@@ -85,7 +92,7 @@ function rekap(){
 }
 function daftar(){
   const L=$('list');L.textContent='';
-  if(!nota.length){L.append(el('p','meta','Belum ada nota.'));return}
+  if(!nota.length){L.append(el('p','meta','Belum ada nota. Tekan + Nota untuk menambah.'));return}
   [...nota].sort((a,b)=>String(b.tgl).localeCompare(String(a.tgl))||b.dibuat-a.dibuat).forEach(n=>{
     const d=el('div','item'),top=el('div','top'),aksi=el('div','row');
     top.append(el('span','',n.ket),el('span','num','-'+rp(Number(n.nominal)||0)));
@@ -129,7 +136,21 @@ async function muat(){
 
 const infoKirim=()=>{const t=$('tglK').value;$('infoK').textContent=t?'Masuk nota '+namaBulan(periode(t))+', dibayar 25 '+namaBulan(periode(t))+'.':''};
 $('tglK').onchange=$('tglK').oninput=infoKirim;infoKirim();
+function tutupSheet(){document.querySelectorAll('.sheet').forEach(x=>x.classList.add('hidden'));$('pesan').textContent=$('pesanP').textContent=''}
+function switchTab(tab){
+  tabSekarang=tab;
+  document.querySelectorAll('[data-tab]').forEach(x=>{if(x.dataset.tab===tab)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});
+  document.querySelectorAll('.tab').forEach(t=>t.hidden=t.id!=='t-'+tab);
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+document.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>{$('pesan').textContent=$('pesanP').textContent='';$(b.dataset.sheet).classList.remove('hidden')});
+document.querySelectorAll('[data-tutup]').forEach(b=>b.onclick=tutupSheet);
 $('tutup').onclick=()=>$('lihat').classList.add('hidden');
+document.addEventListener('backbutton',e=>{
+  if(!$('lihat').classList.contains('hidden')){e.preventDefault();$('lihat').classList.add('hidden');return}
+  if(document.querySelector('.sheet:not(.hidden)')){e.preventDefault();tutupSheet();return}
+  if(tabSekarang!=='beranda'){e.preventDefault();switchTab('beranda');return}
+},false);
 $('ubah').onclick=()=>{$('fSaldo').classList.toggle('hidden');$('saldo').value=awal?awal.toLocaleString('id-ID'):''};
 $('fSaldo').onsubmit=async e=>{
   e.preventDefault();
@@ -148,7 +169,7 @@ $('fNota').onsubmit=async e=>{
     await tulis('files',{id:fileId,tipe:f.type,nama:f.name||'',data:new Blob([f],{type:f.type})});
     await tulis('nota',{id,tgl:$('tgl').value,kirim:$('tglK').value,ket,nominal:n,jenis:$('jenis').value,fileId,tipe:f.type,dibuat:Date.now()});
     $('ket').value=$('nominal').value=$('file').value='';
-    await muat();
+    tutupSheet();await muat();
   }catch(x){P.textContent='Gagal mengunggah: '+x.message}
   sibuk=false;$('kirim').textContent='Unggah nota';render();
 };
@@ -163,7 +184,7 @@ $('fPotong').onsubmit=async e=>{
   try{
     const ids=layak().map(x=>x.id);
     await tulis('potong',{id:Date.now()+'-'+Math.random().toString(36).slice(2,7),tgl:$('tglP').value,nominal:n,ket:$('ketP').value.trim(),notaIds:ids,dibuat:Date.now()});
-    $('ketP').value='';isiNominal();await muat();
+    $('ketP').value='';tutupSheet();isiNominal();await muat();
   }catch(x){P.textContent='Gagal menyimpan: '+x.message}
   sibukP=false;render();
 };
