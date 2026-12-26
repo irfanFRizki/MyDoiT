@@ -33,6 +33,34 @@ jobs:
       - name: Add Android platform and sync plugins
         run: npx cap add android && npx cap sync android
 
+      - name: Switch MainActivity to Kotlin and configure Gradle
+        run: |
+          set -euo pipefail
+          cp kotlin/MainActivity.kt android/app/src/main/java/com/irfanfrizki/mydoit/MainActivity.kt
+          rm -f android/app/src/main/java/com/irfanfrizki/mydoit/MainActivity.java
+          python3 - <<'PY'
+          from pathlib import Path
+          root_gradle = Path('android/build.gradle')
+          rg = root_gradle.read_text()
+          if "kotlin-gradle-plugin" not in rg:
+              marker = "        classpath 'com.android.tools.build:gradle:8.7.2'\n"
+              if marker not in rg:
+                  raise SystemExit('Could not locate AGP classpath in android/build.gradle')
+              rg = rg.replace(marker, marker + "        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.22'\n", 1)
+              root_gradle.write_text(rg)
+
+          app_gradle = Path('android/app/build.gradle')
+          ag = app_gradle.read_text()
+          if "kotlin-android" not in ag:
+              ag = ag.replace("apply plugin: 'com.android.application'\n", "apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'\n", 1)
+          if "kotlin-stdlib-jdk8" not in ag:
+              dep_marker = "dependencies {\n"
+              if dep_marker not in ag:
+                  raise SystemExit('Could not locate dependencies block in android/app/build.gradle')
+              ag = ag.replace(dep_marker, dep_marker + '    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.22"\n', 1)
+          app_gradle.write_text(ag)
+          PY
+
       - name: Inject tag version and configure signing
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -54,7 +82,7 @@ jobs:
           sed -i "s/^        versionName \".*\"/        versionName \"$TAG_VERSION\"/" android/app/build.gradle
           grep -q "versionCode $VERSION_CODE" android/app/build.gradle
           grep -q "versionName \"$TAG_VERSION\"" android/app/build.gradle
-          sed -i "/<script>/a var APP_VERSION='$TAG_VERSION';" www/index.html
+          sed -i "1i var APP_VERSION='$TAG_VERSION';" www/app.js
           python3 - <<'PY'
           from pathlib import Path
           import re
