@@ -9,3 +9,13 @@ Thumbs.db
 # Data pribadi / hasil backup aplikasi (jangan dikomit)
 saldo-beasiswa-backup-*.json
 beasiswa.csv
+
+# Capacitor / generated native platform
+android/
+node_modules/
+
+# Signing material
+ci/*.keystore
+ci/keystore.properties
+*.b64
+*-keystore-password.txt

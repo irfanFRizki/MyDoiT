@@ -268,10 +268,23 @@ function unduh(blob,nama){
   a.href=u;a.download=nama;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
+async function simpanDanBagikan(blob,nama,teks=false){
+  if(window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins?.Filesystem&&window.Capacitor.Plugins?.Share){
+    const F=window.Capacitor.Plugins.Filesystem,S=window.Capacitor.Plugins.Share;
+    const file=await F.writeFile({path:nama,data:teks?await blob.text():await blobKeBase64(blob),directory:'CACHE',...(teks?{encoding:'utf8'}:{})});
+    await S.share({title:nama,url:file.uri,dialogTitle:'Bagikan '+nama});
+    return;
+  }
+  unduh(blob,nama);
+}
 const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-$('csv').onclick=()=>{
-  const rows=[['Tanggal','Keterangan','Jenis','Nominal','Dibayar bulan'],...[...nota.map(n=>[n.tgl,n.ket,n.jenis,n.nominal,periode(tglKirim(n))]),...potong.map(p=>[p.tgl,p.ket,'Potongan',p.nominal,p.tgl.slice(0,7)])].sort((a,b)=>a[0].localeCompare(b[0]))];
-  unduh(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'}),'beasiswa.csv');
+$('csv').onclick=async()=>{
+  const B=$('csv');B.disabled=true;
+  try{
+    const rows=[['Tanggal','Keterangan','Jenis','Nominal','Dibayar bulan'],...[...nota.map(n=>[n.tgl,n.ket,n.jenis,n.nominal,periode(tglKirim(n))]),...potong.map(p=>[p.tgl,p.ket,'Potongan',p.nominal,p.tgl.slice(0,7)])].sort((a,b)=>a[0].localeCompare(b[0]))];
+    await simpanDanBagikan(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'}),'beasiswa.csv');
+  }catch(e){$('status').textContent='Gagal menyimpan CSV: '+e.message}
+  B.disabled=false;
 };
 
 function blobKeBase64(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(b)})}
@@ -282,7 +295,7 @@ $('btnBackup').onclick=async()=>{
     const [cfg,ns,ps,fs]=await Promise.all([getAll('config'),getAll('nota'),getAll('potong'),getAll('files')]);
     const files=[];for(const f of fs)files.push({id:f.id,tipe:f.tipe,nama:f.nama,data:await blobKeBase64(f.data)});
     const data={versi:1,dibuat:new Date().toISOString(),config:cfg,nota:ns,potong:ps,files};
-    unduh(new Blob([JSON.stringify(data)],{type:'application/json'}),'saldo-beasiswa-backup-'+iso(new Date())+'.json');
+    await simpanDanBagikan(new Blob([JSON.stringify(data)],{type:'application/json'}),'saldo-beasiswa-backup-'+iso(new Date())+'.json',true);
   }catch(e){$('status').textContent='Gagal backup: '+e.message}
   B.disabled=false;
 };
