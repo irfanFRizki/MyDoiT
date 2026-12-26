@@ -69,6 +69,14 @@ function render(){
     $('tunggu').textContent=jml(menunggu());
     $('labelBln').textContent='Nota '+namaBulan(kini);
     $('blnIni').textContent=jml(nota.filter(n=>periode(tglKirim(n))===kini));
+    const totNota=nota.reduce((a,n)=>a+(Number(n.nominal)||0),0);
+    const totPotong=total();
+    const diff=totPotong-totNota;
+    $('totalNota').textContent=rp(totNota);
+    $('totalPotong').textContent=rp(totPotong);
+    if(diff>0){$('labelSelisih').textContent='Selisih (potongan lebih)';$('selisih').textContent=rp(diff)}
+    else if(diff<0){$('labelSelisih').textContent='Selisih (nota lebih)';$('selisih').textContent=rp(-diff)}
+    else{$('labelSelisih').textContent='Selisih (pas)';$('selisih').textContent=rp(0)}
     $('fill').style.width=awal?Math.min(100,t/awal*100)+'%':'0';
     if(awal===null)$('fSaldo').classList.remove('hidden');
   }
@@ -87,7 +95,14 @@ function rekap(){
   const baris=(a,b)=>{const d=el('div','top');d.append(el('span','',a),el('span','num',b));return d};
   Object.keys(m).sort().reverse().forEach(k=>{
     const d=el('div','item');
-    d.append(el('b','',namaBulan(k)),baris('Total nota ('+m[k].j+')',rp(m[k].t)),baris('Potongan tgl 25',rp(m[k].p)));B.append(d);
+    d.append(el('b','',namaBulan(k)),baris('Total nota ('+m[k].j+')',rp(m[k].t)),baris('Potongan tgl 25',rp(m[k].p)));
+    const diffBln=m[k].p-m[k].t;
+    let lblDiff='Selisih';
+    if(diffBln>0)lblDiff='Selisih (potongan lebih)';
+    else if(diffBln<0)lblDiff='Selisih (nota lebih)';
+    else lblDiff='Selisih (pas)';
+    d.append(baris(lblDiff,rp(Math.abs(diffBln))));
+    B.append(d);
   });
 }
 function daftar(){
